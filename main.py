@@ -17,12 +17,18 @@ SIG = b"\x89PNG\r\n\x1a\n"
 
 def read_size(path):
     with open(path, "rb") as fh:
-        head = fh.read(24)
-    if not head.startswith(SIG):
+        blob = fh.read()
+    if not blob.startswith(SIG):
         raise ValueError(path + ": missing PNG signature")
-    if head[12:16] != b"IHDR":
+    if blob[12:16] != b"IHDR":
         raise ValueError(path + ": IHDR is not the first chunk")
-    return struct.unpack(">II", head[16:24])
+    if not blob.endswith(b"IEND\xaeB`\x82"):
+        raise ValueError(path + ": no IEND chunk at the end, file is cut")
+    width, height, depth, colour = struct.unpack(">IIBB", blob[16:26])
+    if depth != 8 or colour not in (2, 6):
+        raise ValueError(path + ": want 8-bit RGB or RGBA, got depth %d "
+                         "colour type %d" % (depth, colour))
+    return width, height
 
 
 def main():
